@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="game.css">
+    <title>Game Tebak Angka</title>
+</head>
+<body>
+    <div class="game-container">
+        <div class="emoji">🎯</div>
+        <h1>Tebak Angka!</h1>
+        
+        <div class="game-info">
+            <p id="rangeInfo">Tebak angka antara 1 - 100</p>
+        </div>
+
+        <div class="difficulty-selector">
+            <button class="difficulty-btn active" onclick="setDifficulty('easy')">Mudah (1-50)</button>
+            <button class="difficulty-btn" onclick="setDifficulty('medium')">Sedang (1-100)</button>
+            <button class="difficulty-btn" onclick="setDifficulty('hard')">Sulit (1-200)</button>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" id="progressBar"></div>
+        </div>
+
+        <div id="hintBox" class="hint" style="display: none;">
+            💡 <span id="hintText"></span>
+        </div>
+
+        <div id="messageBox"></div>
+
+        <div class="input-group">
+            <input type="number" id="guessInput" placeholder="Masukkan tebakan..." min="1">
+            <button onclick="checkGuess()" id="guessBtn">Tebak!</button>
+        </div>
+
+        <button onclick="newGame()" style="width: 100%; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+            🔄 Game Baru
+        </button>
+
+        <div class="stats">
+            <div class="stat-box">
+                <div class="stat-label">Percobaan</div>
+                <div class="stat-value" id="attempts">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Skor</div>
+                <div class="stat-value" id="score">100</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">Best</div>
+                <div class="stat-value" id="bestScore">0</div>
+            </div>
+        </div>
+
+        <div class="history" id="historyBox" style="display: none;">
+            <h3>Riwayat Tebakan:</h3>
+            <div id="historyList"></div>
+        </div>
+    </div>
+
+    <script>
+        let secretNumber;
+        let attempts = 0;
+        let score = 100;
+        let maxNumber = 100;
+        let bestScore = localStorage.getItem('bestScore') || 0;
+        let guessHistory = [];
+        let difficulty = 'medium';
+
+        document.getElementById('bestScore').textContent = bestScore;
+
+        function setDifficulty(level) {
+            difficulty = level;
+            
+            // Update active button
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Set range based on difficulty
+            switch(level) {
+                case 'easy':
+                    maxNumber = 50;
+                    score = 50;
+                    break;
+                case 'medium':
+                    maxNumber = 100;
+                    score = 100;
+                    break;
+                case 'hard':
+                    maxNumber = 200;
+                    score = 200;
+                    break;
+            }
+            
+            document.getElementById('rangeInfo').textContent = `Tebak angka antara 1 - ${maxNumber}`;
+            document.getElementById('guessInput').max = maxNumber;
+            newGame();
+        }
+
+        function newGame() {
+            secretNumber = Math.floor(Math.random() * maxNumber) + 1;
+            attempts = 0;
+            
+            // Reset score based on difficulty
+            switch(difficulty) {
+                case 'easy': score = 50; break;
+                case 'medium': score = 100; break;
+                case 'hard': score = 200; break;
+            }
+            
+            guessHistory = [];
+            
+            document.getElementById('attempts').textContent = attempts;
+            document.getElementById('score').textContent = score;
+            document.getElementById('guessInput').value = '';
+            document.getElementById('guessInput').disabled = false;
+            document.getElementById('guessBtn').disabled = false;
+            document.getElementById('messageBox').innerHTML = '';
+            document.getElementById('historyBox').style.display = 'none';
+            document.getElementById('hintBox').style.display = 'none';
+            document.getElementById('progressBar').style.width = '0%';
+            
+            // Change emoji
+            document.querySelector('.emoji').textContent = '🎯';
+        }
+
+        function checkGuess() {
+            const guessInput = document.getElementById('guessInput');
+            const guess = parseInt(guessInput.value);
+            
+            if (!guess || guess < 1 || guess > maxNumber) {
+                showMessage(`Masukkan angka antara 1 - ${maxNumber}!`, 'warning');
+                return;
+            }
+            
+            if (guessHistory.includes(guess)) {
+                showMessage('Kamu sudah menebak angka ini!', 'warning');
+                return;
+            }
+            
+            attempts++;
+            guessHistory.push(guess);
+            score = Math.max(0, score - 5);
+            
+            document.getElementById('attempts').textContent = attempts;
+            document.getElementById('score').textContent = score;
+            
+            // Update progress bar
+            const progress = (attempts / 20) * 100;
+            document.getElementById('progressBar').style.width = Math.min(progress, 100) + '%';
+            
+            // Show history
+            if (attempts > 0) {
+                document.getElementById('historyBox').style.display = 'block';
+                updateHistory();
+            }
+            
+            if (guess === secretNumber) {
+                win();
+            } else if (guess < secretNumber) {
+                showMessage(`Terlalu kecil! Coba angka yang lebih besar 📈`, 'info');
+                showHint(guess);
+                document.querySelector('.emoji').textContent = '🤔';
+            } else {
+                showMessage(`Terlalu besar! Coba angka yang lebih kecil 📉`, 'info');
+                showHint(guess);
+                document.querySelector('.emoji').textContent = '🤔';
+            }
+            
+            guessInput.value = '';
+            guessInput.focus();
+        }
+
+        function showHint(guess) {
+            const difference = Math.abs(secretNumber - guess);
+            const hintBox = document.getElementById('hintBox');
+            const hintText = document.getElementById('hintText');
+            
+            if (difference <= 5) {
+                hintText.textContent = 'Sangat dekat! 🔥';
+            } else if (difference <= 10) {
+                hintText.textContent = 'Dekat! 🌡️';
+            } else if (difference <= 20) {
+                hintText.textContent = 'Lumayan dekat 🌤️';
+            } else {
+                hintText.textContent = 'Masih jauh ❄️';
+            }
+            
+            hintBox.style.display = 'block';
+        }
+
+        function updateHistory() {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = guessHistory.map(g => 
+                `<span class="guess-item">${g}</span>`
+            ).join('');
+        }
+
+        function win() {
+            document.querySelector('.emoji').textContent = '🎉';
+            showMessage(`🎊 SELAMAT! Kamu berhasil menebak angka ${secretNumber} dalam ${attempts} percobaan! Skor: ${score}`, 'success');
+            
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('bestScore', bestScore);
+                document.getElementById('bestScore').textContent = bestScore;
+                showMessage(`🏆 REKOR BARU! Skor terbaik: ${bestScore}`, 'success');
+            }
+            
+            document.getElementById('guessInput').disabled = true;
+            document.getElementById('guessBtn').disabled = true;
+        }
+
+        function showMessage(message, type) {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.innerHTML = `<div class="message ${type}">${message}</div>`;
+        }
+
+        // Allow Enter key to submit guess
+        document.getElementById('guessInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+
+        // Initialize game
+        newGame();
+    </script>
+</body>
+</html>
